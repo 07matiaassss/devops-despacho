@@ -35,12 +35,12 @@ Network Load Balancer (Service type=LoadBalancer)
 Deployment back-despachos (2-6 réplicas, HPA por CPU/memoria)
    |
    v
-Service ClusterIP mysql-despachos -> StatefulSet mysql-despachos (PVC 5Gi)
+Service ClusterIP mysql-despachos -> StatefulSet mysql-despachos (emptyDir efimero)
 ```
 
 Los nodos (t3.small, min 2 / max 4) viven en subredes privadas de la VPC;
 solo el Network Load Balancer queda expuesto a Internet. Definición del
-cluster en `infra/eksctl-cluster.yaml` (carpeta compartida del proyecto),
+cluster en `infra/README.md` (carpeta compartida del proyecto),
 manifiestos de este servicio en `k8s/`.
 
 ### Configuración del cluster y autoscaling (HPA)
@@ -53,5 +53,8 @@ manifiestos de este servicio en `k8s/`.
 - **Balanceo de carga**: Service `back-despachos` tipo `LoadBalancer` (NLB),
   reparte tráfico entre todas las réplicas activas.
 - **Logs y métricas**: `kubectl logs -n innovatech deployment/back-despachos`
-  o CloudWatch Logs; CPU/memoria vía `kubectl top pods -n innovatech` o
-  CloudWatch Container Insights — la misma fuente que usa el HPA.
+  o CloudWatch Logs (control plane); CPU/memoria vía `kubectl top pods -n innovatech`
+  (metrics-server) — la misma fuente que usa el HPA. Se intento ademas habilitar
+  CloudWatch Container Insights para metricas de contenedores, pero quedo
+  bloqueado por una restriccion de IAM/SCP propia del AWS Academy Learner Lab
+  (detalle en la seccion 8.4 del informe).
