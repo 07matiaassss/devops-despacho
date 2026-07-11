@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: back-despachos
+  namespace: innovatech
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: back-despachos }
+  template:
+    metadata:
+      labels: { app: back-despachos }
+    spec:
+      containers:
+        - name: back-despachos
+          image: PLACEHOLDER_DOCKERHUB_USER/back-despachos:latest   # el workflow lo actualiza con :sha en cada deploy
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - secretRef: { name: despachos-db-secret }
+          resources:
+            requests: { cpu: "200m", memory: "384Mi" }
+            limits: { cpu: "500m", memory: "768Mi" }
+          readinessProbe:
+            httpGet: { path: /actuator/health, port: 8080 }
+            initialDelaySeconds: 25
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /actuator/health, port: 8080 }
+            initialDelaySeconds: 40
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: back-despachos
+  namespace: innovatech
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+spec:
+  type: LoadBalancer
+  selector: { app: back-despachos }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: back-despachos-hpa
+  namespace: innovatech
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: back-despachos
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+    - type: Resource
+      resource:
+        name: memory
+        target: { type: Utilization, averageUtilization: 75 }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
